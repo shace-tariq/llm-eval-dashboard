@@ -55,6 +55,9 @@ answers I wrote with known errors: a wrong unit, a missing deadline, a true answ
 The first version copied the example text "one short sentence" as its reason, so it was not reasoning at all.
 Asking for a specific sentence first fixed that. The bar is 80%, and 16 answers is a small check.
 
+On the 76 real answers the judge and the keyword check disagreed about correctness once, and the judge was right: the
+model had written "37. 5 hours", which the strict keyword match rejects.
+
 **Still open:** the same comparison against 20 hand labels on real answers. Until that is done, treat the judge's
 columns in the dashboard as provisional. The pass rates above do not use the judge.
 
