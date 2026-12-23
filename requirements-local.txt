@@ -1,0 +1,7 @@
+# Extra packages for running evals on this machine: project 1's retrieval, plus free local models.
+-r requirements.txt
+pymupdf>=1.24
+sentence-transformers>=3.0
+chromadb>=0.5
+transformers>=4.45
+torch>=2.3
