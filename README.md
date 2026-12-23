@@ -1,7 +1,9 @@
 # LLM eval dashboard
 
 Run several models, prompts and retrieval settings over one test set, and see which wins, by how much, and why.
-Its first job is scoring my [chat-with-your-documents app](https://github.com/shace-tariq/rag-docs-chat).
+Its first job is scoring my [chat-with-your-documents app](https://github.com/shace-tariq/PageCite).
+
+Repo: [github.com/shace-tariq/llm-eval-dashboard](https://github.com/shace-tariq/llm-eval-dashboard)
 
 ![Leaderboard](docs/leaderboard.png)
 
@@ -89,6 +91,7 @@ flowchart LR
 ## Setup
 
 ```powershell
+git clone https://github.com/shace-tariq/llm-eval-dashboard
 cd llm-eval-dashboard
 python -m venv .venv
 .venv\Scripts\activate
@@ -96,8 +99,8 @@ pip install -r requirements.txt          # the dashboard
 streamlit run app.py                     # opens with the results above
 ```
 
-To run evaluations, also install `requirements-local.txt` and keep `rag-chat-docs` next to this folder (or set
-`RAG_PROJECT_DIR`). For hosted models, `copy .env.example .env` and add a key.
+To run evaluations, also install `requirements-local.txt` and clone
+[PageCite](https://github.com/shace-tariq/PageCite) next to this folder as `rag-chat-docs` (or set `RAG_PROJECT_DIR`). For hosted models, `copy .env.example .env` and add a key.
 
 | Model name starts with | Provider | Key |
 |---|---|---|
