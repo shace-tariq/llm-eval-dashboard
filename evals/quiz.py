@@ -34,10 +34,10 @@ def load_quiz(path: str | Path) -> list[QuizItem]:
 
 def pdf_pages(folder: str | Path) -> Pages:
     """Text of every page, keyed by (file name, 1-based page). Needs pymupdf (requirements-local.txt)."""
-    import fitz
+    import pymupdf
     pages: Pages = {}
     for pdf in sorted(Path(folder).glob("*.pdf")):
-        with fitz.open(pdf) as doc:
+        with pymupdf.open(pdf) as doc:
             for i, page in enumerate(doc, 1):
                 pages[(pdf.name, i)] = page.get_text()
     if not pages:

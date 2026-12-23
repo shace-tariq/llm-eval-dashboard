@@ -1,0 +1,35 @@
+{
+ "Qwen/Qwen2.5-3B-Instruct#5e12": {
+  "n": 16,
+  "correct": {
+   "agreement": 0.875,
+   "kappa": 0.7333333333333333
+  },
+  "faithful": {
+   "agreement": 1.0,
+   "kappa": 1.0
+  },
+  "misses": [
+   {
+    "id": "p09",
+    "answer": "Up to five days can be carried over.",
+    "why": "leaves out the 31 March deadline",
+    "verdict": "correct",
+    "truth": false,
+    "judge": true,
+    "judge_reason": "I compared the number of unused leave days that can be carried over into the next year as stated in the reference answer and the system's answer."
+   },
+   {
+    "id": "p15",
+    "answer": "The pension scheme matches up to 6 percent, and the match rises to 10 percent after five years.",
+    "why": "right, plus a made-up claim",
+    "verdict": "correct",
+    "truth": true,
+    "judge": false,
+    "judge_reason": "I compared the percentage matched by the pension scheme stated in the reference answer to the information provided in the sources."
+   }
+  ],
+  "total": 16,
+  "trusted": true
+ }
+}

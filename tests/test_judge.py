@@ -99,3 +99,22 @@ def test_agreement_ignores_stale_labels(store, tmp_path):
 
 def test_sample_mixes_passes_and_fails(store):
     assert labels.sample_items(store) == [("r", "q1"), ("r", "q2")]
+
+
+def test_planted_check_catches_a_judge_that_always_says_yes():
+    qs = labels._load_jsonl(labels.ROOT / "questions/handbook.jsonl", Question, "id")
+    r = labels.check_planted("claude-sonnet-5-5", qs, client=client(YES), log=lambda *_: 0)
+    assert r["n"] == r["total"] == 16 and not r["trusted"]
+    assert r["correct"]["kappa"] == 0 and {m["judge"] for m in r["misses"]} == {True}
+
+
+def test_planted_check_passes_a_perfect_judge():
+    qs = labels._load_jsonl(labels.ROOT / "questions/handbook.jsonl", Question, "id")
+    truth = {p.answer: p for p in labels._load_jsonl(labels.PLANTED, labels.Planted, "id")}
+
+    def create(**kw):
+        p = truth[kw["messages"][0]["content"].split("<answer>")[1].split("</answer>")[0]]
+        return reply(json.dumps({"reason": "", "correct": p.correct, "faithful": p.faithful}))
+    r = labels.check_planted("claude-sonnet-5-5", qs, client=SimpleNamespace(messages=SimpleNamespace(create=create)),
+                             log=lambda *_: 0)
+    assert r["trusted"] and r["misses"] == []

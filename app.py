@@ -9,7 +9,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 from evals.env import load_env
-from evals.labels import SAMPLE, TARGET, Label, agreement, answer_sha, load_labels, sample_items, save_label
+from evals.labels import SAMPLE, TARGET, Label, agreement, answer_sha, load_checks, load_labels, sample_items, save_label
 from evals.metrics import OUTCOMES, outcome, paired_p
 from evals.report import leaderboard, passes, run_detail, test_sets
 from evals.store import DEFAULT_DB, DEMO_DB, Store
@@ -133,7 +133,7 @@ with tab_cost:
     fig = go.Figure()
     for name, group, color in (("Best trade-off", front, SERIES[0]),
                                ("Beaten by another", [b for b in pts if b not in front], MUTED)):
-        fig.add_scatter(name=name, x=[b[key] for b in group], y=[b["pass_rate"] for b in group], mode="markers+text",
+        fig.add_scatter(name=name, x=[b[key] for b in group], y=[b["pass_rate"] for b in group], mode="markers+text" if group is front else "markers",
                         text=[label[b["run_id"]] for b in group], textposition="top center", cliponaxis=False,
                         marker=dict(size=13, color=color, line=dict(width=2, color=SURFACE)),
                         hovertemplate="%{text}<br>%{y:.0%} passed<br>%{x:.2f} " + title.split(" (")[0] + "<extra></extra>")
@@ -141,7 +141,8 @@ with tab_cost:
     show(fig, 440, xaxis=dict(title=title, range=[-0.05 * top, top * 1.15]),
          yaxis=dict(title="questions passed", tickformat=".0%", range=[0, 1.08]))
     st.caption("Top left is best. Grey configs are beaten by another one that is at least as good and at least as "
-               + ("cheap." if axis == "Cost" else "fast."))
+               + ("cheap." if axis == "Cost" else "fast.")
+               + " Hover for names; the Leaderboard tab has every number in a table.")
 
 with tab_q:
     by_run = {rid: {q.id: (o, s) for q, o, s in rows} for rid, rows in detail.items()}
@@ -176,19 +177,29 @@ with tab_q:
                 st.text(c.text[:300] + ("…" if len(c.text) > 300 else ""))
 
 with tab_judge:
-    st.markdown(f"A judge is only worth using if it agrees with a person. The bar here is {TARGET:.0%} agreement on both "
-                f"verdicts over at least {SAMPLE} answers, half of them passes and half failures.")
+    st.markdown(f"A judge is a model too, so it has to be tested before its scores mean anything. The bar is {TARGET:.0%} "
+                f"right on both verdicts: first on answers with planted errors, then against a person on {SAMPLE} real answers.")
     labels = load_labels()
+    compared = [{"judge": j, "labeler": "planted errors", **r} for j, r in load_checks().items()]
+    compared += [r for lab in sorted({x.labeler for x in labels}) for j in store.judges()
+                 if (r := agreement(store, j, lab))["n"]]
     table = [{"Judge": r["judge"], "Compared with": r["labeler"], "Answers": r["n"],
               **{f"{k.title()}: agreement": 100 * r[k]["agreement"] for k in ("correct", "faithful")},
               **{f"{k.title()}: kappa": r[k]["kappa"] for k in ("correct", "faithful")},
-              "Usable": "✓ yes" if r["trusted"] else "✗ no"}
-             for lab in sorted({x.labeler for x in labels}) for j in store.judges() if (r := agreement(store, j, lab))["n"]]
+              "Above the bar": "✓ yes" if r["trusted"] else "✗ no"}
+             for r in compared]
     if table:
         st.dataframe(pd.DataFrame(table), hide_index=True, width="stretch", column_config={
             f"{k}: agreement": st.column_config.NumberColumn(format="%.0f%%") for k in ("Correct", "Faithful")} | {
             f"{k}: kappa": st.column_config.NumberColumn(format="%.2f") for k in ("Correct", "Faithful")})
         st.caption("Kappa is agreement beyond luck: 0 is no better than chance, 1 is perfect.")
+        for r in load_checks().values():
+            with st.expander(f"What it got wrong ({len(r['misses'])} verdicts)"):
+                st.dataframe(pd.DataFrame([{"Answer": m["answer"], "What is planted": m["why"], "Verdict": m["verdict"],
+                                            "Truth": m["truth"], "Judge": m["judge"]} for m in r["misses"]]),
+                             hide_index=True, width="stretch")
+        if not labels:
+            st.info("Not yet compared with a person's labels, so treat its scores as provisional.")
     else:
         st.info("No judge has been compared with labels yet.")
     if who := os.getenv("EVALS_LABELLER"):

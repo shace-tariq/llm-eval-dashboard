@@ -29,6 +29,11 @@ def rag_project_dir() -> Path:
     return p
 
 
+# Search results by (PDF folder, rerank, depth, question). Reranking is the slow part and does not depend on the
+# model or on top_k, so configs that differ only in those share it.
+_HITS: dict[tuple, list[dict]] = {}
+
+
 def ragdocs_target(cfg: RunConfig, suite: Suite) -> Target:
     sys.path.insert(0, str(rag_project_dir()))
     from ragdocs.answer import answer_question
@@ -57,8 +62,12 @@ def ragdocs_target(cfg: RunConfig, suite: Suite) -> Target:
     lock = threading.Lock()  # retrieval models are shared; only the model call runs in parallel
 
     def run(q: Question) -> Output:
+        depth = max(rag.candidates, cfg.top_k)
+        key = (suite.pdfs, cfg.rerank, depth, q.question)
         with lock:
-            hits = retrieve(q.question, cfg=rag, rerank=cfg.rerank, store=store)
+            if key not in _HITS:
+                _HITS[key] = retrieve(q.question, k=depth, cfg=rag, rerank=cfg.rerank, store=store)
+        hits = _HITS[key][:cfg.top_k]
         rec = llm.Recorder(client, model=cfg.model, effort=cfg.effort, system=system)
         a = answer_question(q.question, cfg=rag, hits=hits, client=rec)
         return Output(

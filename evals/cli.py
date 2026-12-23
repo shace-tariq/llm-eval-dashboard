@@ -5,12 +5,13 @@ import argparse
 import sys
 
 from .config import load_suite
-from .env import load_env
+from .env import ROOT, load_env
 from .judge import judge_name, judge_runs
-from .labels import SAMPLE, TARGET, agreement, load_labels, sample_items
+from .labels import SAMPLE, TARGET, agreement, check_planted, load_labels, sample_items, save_check
 from .quiz import check_quizzes, load_quiz, pdf_pages
 from .report import leaderboard, test_sets
 from .runner import import_outputs, run_suite
+from .schema import load_questions
 from .store import DEFAULT_DB, Store
 
 
@@ -62,6 +63,19 @@ def cmd_agreement(a):
             for m in r["misses"]:
                 print(f"  differs: {m['question_id']} {m['verdict']}: label {m['label']}, judge {m['judge']} ({m['judge_reason']})")
             print(f"  usable: {'yes' if r['trusted'] else 'NO'} (needs {TARGET:.0%} on both, over {SAMPLE}+ answers)")
+
+
+def cmd_check_judge(a):
+    r = check_planted(a.model, load_questions(ROOT / "questions/handbook.jsonl"))
+    save_check(judge_name(a.model), r)
+    print(f"{a.model} on {r['n']} of {r['total']} planted answers")
+    for k in ("correct", "faithful"):
+        kappa = "n/a" if r[k]["kappa"] is None else f"{r[k]['kappa']:.2f}"
+        print(f"  {k:9} right {_pct(r[k]['agreement'])}   kappa {kappa}")
+    for m in r["misses"]:
+        print(f"  missed {m['id']} {m['verdict']}: should be {m['truth']} ({m['why']}): {m['answer']}")
+    print(f"  usable: {'yes' if r['trusted'] else 'NO'} (needs {TARGET:.0%} on both)")
+    sys.exit(0 if r["trusted"] else 1)
 
 
 def cmd_gate(a):
@@ -128,6 +142,10 @@ def main(argv: list[str] | None = None):
     p.add_argument("--batch", action="store_true", help="Claude Message Batches API: half price, not instant")
     p.add_argument("--labelled-only", action="store_true", help="only the hand-labelled answers, to check a judge cheaply")
     p.set_defaults(fn=cmd_judge)
+
+    p = sub.add_parser("check-judge", help="test a judge on planted right and wrong answers before trusting it")
+    p.add_argument("--model", default="claude-sonnet-5-5")
+    p.set_defaults(fn=cmd_check_judge)
 
     sub.add_parser("agreement", help="compare judges with the hand labels").set_defaults(fn=cmd_agreement)
     sub.add_parser("sample", help="list the answers picked for hand labelling").set_defaults(fn=cmd_sample)
