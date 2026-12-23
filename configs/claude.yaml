@@ -1,0 +1,15 @@
+# Claude comparison. Needs ANTHROPIC_API_KEY.
+questions: questions/handbook.jsonl
+defaults: {target: ragdocs, effort: low, concurrency: 5}
+
+prompts:
+  brief: |
+    Answer the question from the sources. Cite each fact like this: [file.pdf, p. 4].
+    If the sources do not contain the answer, reply with exactly: I can't find that in the documents.
+
+configs:
+  - {name: haiku-k5, model: claude-haiku-5-5, top_k: 5}
+  - {name: haiku-k3, model: claude-haiku-5-5, top_k: 3}
+  - {name: haiku-k1, model: claude-haiku-5-5, top_k: 1}
+  - {name: haiku-k5-brief, model: claude-haiku-5-5, top_k: 5, prompt: brief}
+  - {name: sonnet-k5, model: claude-sonnet-5-5, top_k: 5}

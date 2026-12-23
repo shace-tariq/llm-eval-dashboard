@@ -1,0 +1,18 @@
+# Free comparison on this machine: no API key. Models download once from Hugging Face (about 10 GB in all).
+questions: questions/handbook.jsonl
+defaults: {target: ragdocs, concurrency: 1, max_tokens: 300}
+
+prompts:
+  # A much shorter prompt than project 1's, to see how much the careful wording is worth.
+  brief: |
+    Answer the question from the sources. Cite each fact like this: [file.pdf, p. 4].
+    If the sources do not contain the answer, reply with exactly: I can't find that in the documents.
+
+configs:
+  - {name: qwen-0.5b-k5, model: Qwen/Qwen2.5-0.5B-Instruct, top_k: 5}
+  - {name: qwen-1.5b-k5, model: Qwen/Qwen2.5-1.5B-Instruct, top_k: 5}
+  - {name: qwen-1.5b-k3, model: Qwen/Qwen2.5-1.5B-Instruct, top_k: 3}
+  - {name: qwen-1.5b-k1, model: Qwen/Qwen2.5-1.5B-Instruct, top_k: 1}
+  - {name: qwen-1.5b-k1-norerank, model: Qwen/Qwen2.5-1.5B-Instruct, top_k: 1, rerank: false}
+  - {name: qwen-1.5b-k3-brief, model: Qwen/Qwen2.5-1.5B-Instruct, top_k: 3, prompt: brief}
+  - {name: qwen-3b-k3, model: Qwen/Qwen2.5-3B-Instruct, top_k: 3}

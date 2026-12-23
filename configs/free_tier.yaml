@@ -1,0 +1,12 @@
+# Hosted models with a free tier. Needs GEMINI_API_KEY and/or GROQ_API_KEY.
+# Free tiers have low per-minute limits, so keep concurrency at 1; a rate limit just makes the run slower.
+# Model names change often. Current ones: https://ai.google.dev/gemini-api/docs/models
+# and https://console.groq.com/docs/models
+questions: questions/handbook.jsonl
+defaults: {target: ragdocs, effort: low, concurrency: 1}
+
+configs:
+  - {name: gemini-flash-k5, model: gemini/gemini-3.8-flash, top_k: 5}
+  - {name: gemini-flash-k3, model: gemini/gemini-3.8-flash, top_k: 3}
+  - {name: gpt-oss-20b-k5, model: groq/openai/gpt-oss-20b, top_k: 5}
+  - {name: gpt-oss-20b-k3, model: groq/openai/gpt-oss-20b, top_k: 3}
