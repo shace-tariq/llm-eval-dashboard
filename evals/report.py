@@ -46,9 +46,10 @@ def summarize(store: Store, run: dict, judge: str | None = None) -> dict:
 
 
 def leaderboard(store: Store, test_set: str, judge: str | None = None) -> list[dict]:
-    """Best first; ties go to the cheaper, then the faster config."""
+    """Best first; ties go to the cheaper, then the faster config. Unfinished runs come last: a pass rate over
+    only some of the questions cannot be compared with the others."""
     rows = [summarize(store, r, judge) for r in store.runs(test_set)]
-    return sorted(rows, key=lambda r: (-(r["pass_rate"] or 0), r["cost_per_1k"] or 0, r["latency_s"] or 0))
+    return sorted(rows, key=lambda r: (r["answered"] < r["questions"], -(r["pass_rate"] or 0), r["cost_per_1k"] or 0, r["latency_s"] or 0))
 
 
 def passes(store: Store, run: dict) -> dict[str, bool]:

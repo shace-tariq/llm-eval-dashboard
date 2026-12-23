@@ -1,6 +1,6 @@
 import pytest
 
-from evals.metrics import has_fact, mean, normalize, paired_p, score, wilson
+from evals.metrics import has_fact, mean, normalize, outcome, paired_p, score, wilson
 from evals.schema import Output, Question
 
 Q = Question(id="a", question="?", expected_answer="Up to five days, by 31 March.", source="h.pdf", page=3,
@@ -60,3 +60,14 @@ def test_paired_test():
 
 def test_normalize_drops_citations():
     assert normalize("27 days [h.pdf, p. 3].") == "27 days ."
+
+
+def test_outcome_names_the_reason():
+    def out(q, **kw):
+        return outcome(score(q, Output(question_id=q.id, **kw)))
+    no = "I can't find that in the documents."
+    assert out(Q, answer="5 days, 31 March", citations=[("h.pdf", 3)]) == "Passed"
+    assert out(Q, answer="5 days, 31 March", citations=[("h.pdf", 9)]) == "Right facts, wrong page"
+    assert out(Q, answer=no, raw="5 days, 31 March") == "Right facts, blocked by citation check"
+    assert out(Q, answer=no, raw=no) == out(Q, answer="6 days", citations=[("h.pdf", 3)]) == "Wrong or missing facts"
+    assert out(NO, answer="Paris") == "Should have refused"

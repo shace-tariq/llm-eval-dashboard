@@ -69,6 +69,22 @@ def score(q: Question, o: Output) -> Scores:
     )
 
 
+# Every answer falls in exactly one of these. Order is fixed: the dashboard assigns colours by it.
+OUTCOMES = ["Passed", "Right facts, wrong page", "Right facts, blocked by citation check",
+            "Wrong or missing facts", "Should have refused"]
+
+
+def outcome(s: Scores) -> str:
+    """Why an answer passed or failed, in one label."""
+    if s.passed:
+        return OUTCOMES[0]
+    if s.refused_right is False:
+        return OUTCOMES[4]
+    if s.lost_answer:
+        return OUTCOMES[2]
+    return OUTCOMES[1] if s.facts is not False and not s.wrongly_refused else OUTCOMES[3]
+
+
 def mean(values) -> float | None:
     v = [float(x) for x in values if x is not None]
     return sum(v) / len(v) if v else None
