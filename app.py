@@ -11,7 +11,7 @@ import streamlit as st
 from evals.env import load_env
 from evals.labels import SAMPLE, TARGET, Label, agreement, answer_sha, load_checks, load_labels, sample_items, save_label
 from evals.metrics import OUTCOMES, outcome, paired_p
-from evals.report import leaderboard, passes, run_detail, test_sets
+from evals.report import leaderboard, passes, run_detail, setup_names, test_sets
 from evals.store import DEFAULT_DB, DEMO_DB, Store
 
 load_env()
@@ -30,22 +30,6 @@ ICON = dict(zip(OUTCOMES, ["✅", "📄", "🚫", "❌", "⚠️"]))
 @st.cache_resource
 def open_store(path: str) -> Store:
     return Store(path)
-
-
-def parts(run: dict) -> tuple[str, str]:
-    """A setup in plain words: its model, then what it was given."""
-    c = run["config"]
-    model = c.get("model", "").split("/")[-1].removesuffix("-Instruct") or run["name"]
-    extra = []
-    if k := c.get("top_k"):
-        extra.append(f"{k} passage" + "s" * (k != 1))
-    if c.get("prompt", "default") != "default":
-        extra.append(f"{c['prompt']} prompt")
-    if c.get("rerank") is False:
-        extra.append("no reranker")
-    if c.get("effort"):
-        extra.append(f"{c['effort']} effort")
-    return model, ", ".join(extra)
 
 
 def pct(x):
@@ -88,9 +72,7 @@ with options.popover("Options", width="stretch"):
 questions = store.questions(ts)
 board = leaderboard(store, ts, judge)
 runs = {r["run_id"]: r for r in store.runs(ts)}
-split = {b["run_id"]: parts(runs[b["run_id"]]) for b in board}
-same = {n for n in split.values() if list(split.values()).count(n) > 1}
-split = {rid: (m, f"{x} ({rid.split('-')[-2][:4]})".strip() if (m, x) in same else x) for rid, (m, x) in split.items()}
+split = setup_names(list(runs.values()))
 label = {rid: ", ".join(filter(None, p)) for rid, p in split.items()}
 tick = {rid: f"<b>{m}</b><br>{x}" if x else f"<b>{m}</b>" for rid, (m, x) in split.items()}  # two lines, to fit a phone
 detail = {b["run_id"]: run_detail(store, runs[b["run_id"]]) for b in board}

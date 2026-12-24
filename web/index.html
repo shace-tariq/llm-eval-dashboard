@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>LLM eval dashboard</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="{{SETUPS}} AI setups, the same {{QUESTIONS}} questions, every answer graded on its facts and the page it cites.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='3' fill='%230b1f4b'/%3E%3Cpath d='M3 3h4v4H3zM9 3h4v4H9zM3 9h4v4H3z' fill='%23fff'/%3E%3Cpath d='M9 9h4v4H9z' fill='%23ff5c95'/%3E%3C/svg%3E">
+<style>
+@font-face{font-family:Display;font-weight:300 900;font-display:swap;src:url(data:font/woff2;base64,{{FONT_DISPLAY}}) format("woff2")}
+@font-face{font-family:Text;font-weight:300 700;font-display:swap;src:url(data:font/woff2;base64,{{FONT_TEXT}}) format("woff2")}
+:root{color-scheme:light dark;
+--band:light-dark(#0b1f4b,#0a1a3d);--band-soft:#b9c6e4;
+--bg:light-dark(#fff,#070f26);--panel:light-dark(#fff,#0f1a36);--sunk:light-dark(#f1f3f8,#16234a);
+--ink:light-dark(#0e1833,#eef1f8);--soft:light-dark(#55607c,#a5b1cd);--line:light-dark(#d9deea,#28355c);
+--accent:light-dark(#d30f59,#ff5c95);--link:light-dark(#1d56c4,#8db4ff);
+--o0:light-dark(#257de0,#338ced);--o1:light-dark(#f47230,#e76624);--o2:light-dark(#00b894,#00a888);--o3:light-dark(#f2a600,#d28e05);--o4:light-dark(#ee7fac,#e24d8b)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Text,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3,.num{font-family:Display,system-ui,sans-serif;font-weight:700;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(26px,3.2vw,36px)}h3{font-size:20px}p{margin:0;max-width:68ch}
+a{color:var(--link)}button,select{font:inherit;color:inherit}
+:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.wrap{max-width:1192px;margin-inline:auto;padding-inline:16px}
+.soft{color:var(--soft)}
+
+header{background:var(--band);color:#fff;padding-block:18px 190px}
+nav{display:flex;flex-wrap:wrap;gap:4px 24px;align-items:center;font-size:15px}
+nav b{margin-right:auto;font:700 17px Display,system-ui,sans-serif}
+nav a{color:#fff;text-decoration:none;padding-block:10px}nav a:hover{text-decoration:underline}
+.lead{display:grid;grid-template-columns:1.5fr 1fr;gap:28px 64px;align-items:end;padding-block:clamp(28px,5vw,60px) 36px}
+h1{font-size:clamp(34px,5vw,58px);letter-spacing:-.015em}
+.lead p{color:var(--band-soft);font-size:18px}
+.figs{display:flex;gap:40px;margin-top:20px}.figs .num{font-size:40px;display:block}.figs span:last-child{color:var(--band-soft);font-size:14px;line-height:1.35;display:block;margin-top:4px}
+
+.panel{background:var(--panel);border-radius:14px;box-shadow:0 1px 2px #0b1f4b1f,0 18px 50px -18px #0b1f4b59;margin-top:-190px;padding:clamp(16px,2.6vw,32px)}
+:root[data-theme=dark] .panel{box-shadow:none}@media(prefers-color-scheme:dark){:root:not([data-theme=light]) .panel{box-shadow:none}}
+.top{display:flex;flex-wrap:wrap;gap:8px 28px;justify-content:space-between;align-items:end;margin-bottom:18px}
+.keys{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:20px}
+.keys button{display:flex;gap:8px;align-items:center;min-height:36px;padding:4px 12px;border:1px solid var(--line);border-radius:99px;background:none;font-size:14px;cursor:pointer}
+.keys button:hover{border-color:var(--soft)}.keys button[aria-pressed=true]{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}
+.keys i,.tag i{width:12px;height:12px;border-radius:3px;background:var(--c);flex:none}
+.keys b{font-weight:600}
+.row{display:grid;grid-template-columns:210px 1fr 62px;gap:16px;align-items:center;padding-block:3px}
+.name{line-height:1.25;font-size:15px}.name small{display:block;color:var(--soft);font-size:13px}.name b{font-weight:600}
+.row>.num{font-size:24px;text-align:right}.row>.top1{color:var(--accent)}
+.cells{display:grid;gap:3px}
+.cells button{appearance:none;border:0;padding:0;aspect-ratio:1;border-radius:4px;background:var(--c);cursor:pointer;transition:opacity .15s,transform .1s}
+.cells button:hover{transform:scale(1.14)}.cells .none{background:var(--sunk)}
+.cells button[aria-selected=true]{box-shadow:0 0 0 2px var(--panel),0 0 0 5px var(--ink);position:relative;z-index:1}
+.dim button:not(.hit){opacity:.13}
+.axis{display:flex;justify-content:space-between;color:var(--soft);font-size:13px;margin-top:6px}
+
+#look{border-top:1px solid var(--line);margin-top:26px;padding-top:26px;display:grid;grid-template-columns:minmax(0,5fr) minmax(0,7fr);gap:24px 48px}
+#look dl{margin:16px 0 0;display:grid;gap:12px}#look dt{color:var(--soft);font-size:14px}#look dd{margin:0}
+select{width:100%;min-height:44px;padding:8px 36px 8px 12px;font-size:16px;border:1px solid var(--line);border-radius:8px;appearance:none;background:var(--panel) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8'%3E%3Cpath d='M1 1l5 5 5-5' fill='none' stroke='%237b88a8' stroke-width='2'/%3E%3C/svg%3E") no-repeat right 14px center}
+label{display:block;font-size:14px;color:var(--soft);margin-bottom:4px}
+.pick{display:grid;gap:12px}
+.tag{display:inline-flex;gap:8px;align-items:center;font-weight:600}
+.said{background:var(--sunk);border-radius:10px;padding:16px 18px;margin-top:12px;font-size:18px;white-space:pre-wrap;overflow-wrap:anywhere}
+.said+p{margin-top:18px}
+details{border-top:1px solid var(--line)}summary{cursor:pointer;padding-block:12px;font-size:15px;overflow-wrap:anywhere}details p{padding-bottom:14px;font-size:15px;color:var(--soft);white-space:pre-line}
+#src{margin-top:18px;border-bottom:1px solid var(--line)}
+
+section{padding-block:clamp(44px,6vw,80px) 0}
+section>.soft,.wrap>.soft{margin-top:12px}
+.rank{margin-top:26px}
+.rank .line{display:grid;grid-template-columns:210px 1fr 190px;gap:24px;align-items:center;padding-block:9px;border-top:1px solid var(--line)}
+.rank .head{border:0;color:var(--soft);font-size:14px;padding-block:0 6px}
+.track{position:relative;height:26px;background:linear-gradient(var(--line),var(--line)) center/100% 1px no-repeat}
+.track i{position:absolute;top:10px;height:6px;border-radius:3px;background:var(--c);opacity:.38}
+.track b{position:absolute;top:5px;width:16px;height:16px;margin-left:-8px;border-radius:50%;background:var(--c);border:2px solid var(--bg)}
+.scale{display:flex;justify-content:space-between}
+.sec{display:flex;gap:10px;align-items:center;font-size:15px;white-space:nowrap}.sec i{height:10px;border-radius:0 4px 4px 0;background:var(--soft)}
+
+.duel{background:var(--sunk);margin-top:clamp(44px,6vw,80px);padding-block:clamp(36px,5vw,64px)}
+.duel .pick{grid-template-columns:1fr 1fr;gap:16px 32px;margin-top:22px}
+.split{display:flex;gap:3px;height:64px;margin-top:22px}
+.split div{display:flex;align-items:center;padding-inline:14px;color:#fff;font:700 24px Display,system-ui,sans-serif;border-radius:6px;overflow:hidden;flex-basis:0;min-width:44px}
+.split .w{background:var(--accent-fill,#d30f59)}.split .t{background:light-dark(#c9d0e0,#33416b);color:var(--ink)}.split .l{background:light-dark(#0b1f4b,#5c78c4);justify-content:flex-end}
+.under{display:flex;justify-content:space-between;gap:12px;font-size:14px;color:var(--soft);margin-top:8px}.under :nth-child(2){text-align:center}.under :last-child{text-align:right}
+#verdict{font-size:19px;margin-top:20px;max-width:60ch}
+
+.judge{display:grid;grid-template-columns:auto auto 1fr;gap:24px 56px;margin-top:26px;align-items:start}
+.judge .num{font-size:56px}.judge ul{margin:0;padding:0;list-style:none}.judge li{padding-block:12px;border-top:1px solid var(--line)}.judge li:first-child{border:0;padding-top:0}
+table{border-collapse:collapse;width:100%;font-size:15px;font-variant-numeric:tabular-nums}
+.scroll{overflow-x:auto;margin-top:14px}th,td{text-align:right;padding:10px 12px;border-bottom:1px solid var(--line);white-space:nowrap}th{font-weight:500;color:var(--soft);font-size:14px;white-space:normal;vertical-align:bottom;min-width:84px}th:first-child,td:first-child{text-align:left;padding-left:0}
+footer{margin-top:clamp(44px,6vw,80px);background:var(--band);color:var(--band-soft);padding-block:36px;font-size:15px}footer a{color:#fff}footer p+p{margin-top:10px}
+
+@media(max-width:820px){
+.lead{grid-template-columns:1fr}
+.row{grid-template-columns:1fr auto;gap:4px 12px;padding-block:8px}.row .cells{grid-row:2;grid-column:1/-1;gap:2px}.row>.num{font-size:20px}.cells button{border-radius:2px}
+#look,.judge,.duel .pick{grid-template-columns:1fr}
+.judge{grid-template-columns:1fr 1fr}.judge ul{grid-column:1/-1}
+.rank .line{grid-template-columns:1fr auto;gap:2px 12px}.rank .track,.rank .scale{grid-row:2;grid-column:1/-1}.rank .head>:not(.scale){display:none}.sec i{display:none}
+}
+@media(max-width:480px){.figs{gap:24px}.figs .num{font-size:32px}nav b{width:100%}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<header><div class="wrap">
+<nav><b>LLM eval dashboard</b><a href="https://github.com/shace-tariq/llm-eval-dashboard">Source code</a><a href="https://github.com/shace-tariq/PageCite">The app being tested</a></nav>
+<div class="lead">
+<h1>The best AI setup passed {{BEST}} of the questions. The weakest passed {{WORST}}.</h1>
+<div>
+<p>{{SETUPS}} versions of one document chat app took the same {{QUESTIONS}}-question test. An answer passes only with the right facts and the right page.</p>
+<div class="figs"><div><span class="num">{{GRADED}}</span><span>answers graded</span></div><div><span class="num">{{BLOCKED}}</span><span>had the right facts, but a bad citation got them blocked</span></div></div>
+</div>
+</div>
+</div></header>
+
+<main>
+<div class="wrap"><div class="panel">
+<div class="top"><h2>Every answer, one square each</h2><p class="soft">Pick a square to read what the model said.</p></div>
+<div class="keys" id="keys" role="group" aria-label="Highlight one kind of result"></div>
+<div id="grid" role="grid" aria-label="Results by setup and question"></div>
+<div class="axis"><span>Easiest question</span><span>Hardest question</span></div>
+<div id="look">
+<div>
+<div class="pick">
+<div><label for="q">Question</label><select id="q"></select></div>
+<div><label for="s">Setup</label><select id="s"></select></div>
+</div>
+<dl><div><dt>Right answer</dt><dd id="right"></dd></div><div><dt>Where it is</dt><dd id="where"></dd></div></dl>
+</div>
+<div aria-live="polite">
+<span class="tag" id="tag"></span>
+<div class="said" id="said"></div>
+<p id="note" class="soft"></p>
+<div id="src"></div>
+</div>
+</div>
+</div></div>
+
+<section class="wrap">
+<h2>How sure is the ranking?</h2>
+<p class="soft">Each dot is a score and each bar is its 95% range. A short test leaves wide ranges, so grey marks only the setups that are clearly behind the best.</p>
+<div class="rank" id="rank"></div>
+</section>
+
+<div class="duel"><div class="wrap">
+<h2>Put two setups head to head</h2>
+<div class="pick"><div><label for="a">First setup</label><select id="a"></select></div><div><label for="b">Second setup</label><select id="b"></select></div></div>
+<div class="split" id="split"></div>
+<div class="under"><span>only the first passed</span><span>same result</span><span>only the second passed</span></div>
+<p id="verdict"></p>
+</div></div>
+
+<section class="wrap" id="judges">
+<h2>Can the AI judge be trusted?</h2>
+<p class="soft">A second model also reads each answer and says whether it is correct and sticks to its sources. It is tested first, on answers with errors planted in them.</p>
+<div class="judge" id="judge"></div>
+</section>
+
+<section class="wrap"><details><summary><b>Every metric in a table</b></summary><div class="scroll"><table id="table"></table></div></details></section>
+</main>
+
+<footer><div class="wrap">
+<p>A small test: {{QUESTIONS}} questions about one made-up company handbook, answered by small open models running free on a 4-core CPU.</p>
+<p>This page is one static file built from saved results. The runner, grading and statistics are in <a href="https://github.com/shace-tariq/llm-eval-dashboard">the repository</a>.</p>
+</div></footer>
+
+<script id="data" type="application/json">{{DATA}}</script>
+<script>
+{
+const D=JSON.parse(document.getElementById('data').textContent),S=D.setups,Q=D.questions,$=id=>document.getElementById(id);
+const esc=t=>String(t??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt()+';'),pct=x=>x==null?'–':Math.round(100*x)+'%';
+const full=s=>[s.model,s.extra].filter(Boolean).join(', '),name=s=>`<div class="name"><b>${esc(s.model)}</b><small>${esc(s.extra)}</small></div>`;
+const count=o=>S.reduce((n,s)=>n+s.answers.filter(a=>a&&a.o===o).length,0);
+// Wins, losses and the exact two-sided sign test on the questions where the two differ (same as paired_p in Python).
+function duel(x,y){
+  let w=0,l=0,both=0;
+  x.answers.forEach((a,i)=>{const b=y.answers[i];if(!a||!b)return;both++;if(!a.o&&b.o)w++;if(a.o&&!b.o)l++});
+  const n=w+l;let c=1,sum=0;
+  for(let k=0;k<=Math.min(w,l);k++){sum+=c;c=c*(n-k)/(k+1)}
+  return{w,l,same:both-n,p:n?Math.min(1,2*sum/2**n):1};
+}
+
+$('keys').innerHTML=D.outcomes.map((o,i)=>`<button aria-pressed="false" data-o="${i}" style="--c:var(--o${i})"><i></i>${esc(o)} <b>${count(i)}</b></button>`).join('');
+$('grid').innerHTML=S.map((s,r)=>`<div class="row" role="row">${name(s)}<div class="cells" style="grid-template-columns:repeat(${Q.length},minmax(0,1fr))">${s.answers.map((a,c)=>`<button role="gridcell" tabindex="-1" data-r="${r}" data-c="${c}" ${a?`data-o="${a.o}" style="--c:var(--o${a.o})"`:'class="none"'} title="${esc(Q[c].q)}\n${a?esc(D.outcomes[a.o]):'No answer'}" aria-label="${esc(full(s)+'. '+Q[c].q+' '+(a?D.outcomes[a.o]:'No answer'))}"></button>`).join('')}</div><div class="num${s.pass_rate===S[0].pass_rate?' top1':''}">${pct(s.pass_rate)}</div></div>`).join('');
+$('q').innerHTML=Q.map((q,i)=>`<option value="${i}">${esc(q.q)}</option>`).join('');
+const names=S.map((s,i)=>`<option value="${i}">${esc(full(s))}</option>`).join('');
+for(const id of ['s','a','b'])$(id).innerHTML=names;
+
+const cell=(r,c)=>$('grid').querySelector(`[data-r="${r}"][data-c="${c}"]`);
+let at=[0,0];
+function open(r,c,focus){
+  const old=cell(...at);old.tabIndex=-1;old.setAttribute('aria-selected','false');
+  at=[r,c];const el=cell(r,c),q=Q[c],a=S[r].answers[c];
+  el.tabIndex=0;el.setAttribute('aria-selected','true');if(focus)el.focus();
+  $('q').value=c;$('s').value=r;$('right').textContent=q.a;
+  $('where').textContent=q.source?`${q.source}, page ${q.page}`:'Nowhere. The document does not cover it, so the right move is to say so.';
+  $('tag').innerHTML=a?`<i style="--c:var(--o${a.o})"></i>${esc(D.outcomes[a.o])}`:'No answer';
+  $('said').textContent=a?(a.raw||a.a):'This call failed or was not run.';
+  $('note').textContent=!a?'':[a.raw?`The app did not trust the citation, so the user saw: “${a.a}”`:'',a.judge?`AI judge: ${a.judge.correct?'correct':'not correct'}, ${a.judge.faithful?'sticks to its sources':'does not stick to its sources'}. ${a.judge.why}`:''].filter(Boolean).join('\n\n');
+  $('note').style.whiteSpace='pre-line';
+  $('src').innerHTML=a?a.from.map(i=>{const p=D.passages[i],hit=p.source===q.source&&p.page===q.page;return`<details><summary>Passage it was given: ${esc(p.source)}, page ${p.page}${hit?' <b>(holds the answer)</b>':''}</summary><p>${esc(p.text)}</p></details>`}).join(''):'';
+}
+$('grid').onclick=e=>{const b=e.target.closest('[data-r]');if(b)open(+b.dataset.r,+b.dataset.c)};
+$('grid').onkeydown=e=>{const m={ArrowLeft:[0,-1],ArrowRight:[0,1],ArrowUp:[-1,0],ArrowDown:[1,0]}[e.key];if(!m)return;e.preventDefault();open(Math.max(0,Math.min(S.length-1,at[0]+m[0])),Math.max(0,Math.min(Q.length-1,at[1]+m[1])),true)};
+$('q').onchange=$('s').onchange=()=>open(+$('s').value,+$('q').value);
+$('keys').onclick=e=>{const b=e.target.closest('button');if(!b)return;const on=b.getAttribute('aria-pressed')==='false';
+  for(const k of $('keys').children)k.setAttribute('aria-pressed',on&&k===b);
+  $('grid').classList.toggle('dim',on);for(const c of $('grid').querySelectorAll('[data-r]'))c.classList.toggle('hit',on&&c.dataset.o===b.dataset.o)};
+// Start on an answer that tells the story: right facts, blocked by its citation.
+const r0=S.findIndex(s=>s.answers.filter(a=>a&&a.o===2).length>s.answers.length/2),r1=Math.max(0,r0);
+open(r1,Math.max(0,S[r1].answers.findIndex(a=>a&&a.o===2)));
+
+const slow=Math.max(...S.map(s=>s.latency_s||0)),paid=S.some(s=>s.cost_per_1k);
+$('rank').innerHTML=`<div class="line head"><span></span><div class="scale"><span>0%</span><span>questions passed</span><span>100%</span></div><span>seconds per answer${paid?', $ per 1,000':''}</span></div>`+S.map((s,i)=>{const d=duel(S[0],s),far=i&&d.w>d.l&&d.p<.05;
+  return`<div class="line" style="--c:var(${far?'--soft':'--accent'})">${name(s)}<div class="track" role="img" aria-label="${pct(s.pass_rate)}, 95% range ${pct(s.ci[0])} to ${pct(s.ci[1])}" title="${pct(s.pass_rate)}, 95% range ${pct(s.ci[0])} to ${pct(s.ci[1])}"><i style="left:${100*s.ci[0]}%;width:${100*(s.ci[1]-s.ci[0])}%"></i><b style="left:${100*s.pass_rate}%"></b></div><div class="sec"><i style="width:${s.latency_s?100*s.latency_s/slow:0}px"></i>${s.latency_s==null?'–':s.latency_s.toFixed(1)+' s'}${paid?`, $${(s.cost_per_1k||0).toFixed(2)}`:''}</div></div>`}).join('');
+
+function versus(){
+  const x=S[$('a').value],y=S[$('b').value],{w,l,same,p}=duel(x,y),part=(k,n)=>n?`<div class="${k}" style="flex-grow:${n}">${n}</div>`:'';
+  $('split').innerHTML=part('w',w)+part('t',same)+part('l',l);
+  const lead=w>l?x:y;
+  $('verdict').innerHTML=x===y?'Pick two different setups to compare them.':w===l?'They are tied on this test.':`<b>${esc(full(lead))}</b> is ahead, ${Math.max(w,l)} questions to ${Math.min(w,l)}. ${p<.05?'A gap this big is unlikely to be luck':'A gap this size could still be luck'} (p = ${p<.001?p.toFixed(4):p.toFixed(2)}).`;
+}
+$('a').onchange=$('b').onchange=versus;
+// Start with the same model under two prompts, where the difference is the most useful.
+let pair=[0,Math.min(1,S.length-1)],gap=0;
+S.forEach((x,i)=>S.forEach((y,j)=>{const d=duel(x,y),only=x.model===y.model&&x.extra.startsWith(y.extra+', ')&&x.extra.endsWith('prompt');if(only&&d.w-d.l>gap){gap=d.w-d.l;pair=[i,j]}}));
+$('a').value=pair[0];$('b').value=pair[1];versus();
+
+const J=D.judge.checks[0];
+if(J)$('judge').innerHTML=`<div><span class="num">${pct(J.correct.agreement)}</span><p class="soft">right on “correct”</p></div><div><span class="num">${pct(J.faithful.agreement)}</span><p class="soft">right on “sticks to its sources”</p></div><ul><li>${esc(J.name.split('/').pop().split('#')[0])} checked ${J.n} planted answers. The bar is ${pct(D.judge.bar)}, so it ${J.trusted===false?'does not pass':'passes'}.${D.judge.person?'':' It has not been compared with a person yet, so treat its verdicts as provisional.'}</li>${J.misses.map(m=>`<li>Missed: “${esc(m.answer)}” <span class="soft">(${esc(m.why)})</span></li>`).join('')}</ul>`;
+else $('judges').hidden=true;
+
+const cols=[['Passed','pass_rate'],['Right facts','facts'],['Right page cited','citation'],['Page found by search','retrieval'],['Refused when it should','refused_right'],['Blocked by citation check','lost_answer'],['Judge: correct','judge_correct'],['Judge: faithful','judge_faithful']];
+$('table').innerHTML=`<thead><tr><th>Setup</th>${cols.map(c=>`<th>${c[0]}</th>`).join('')}<th>Seconds</th><th>Config name</th></tr></thead><tbody>`+S.map(s=>`<tr><td>${esc(full(s))}</td>${cols.map(c=>`<td>${pct(s[c[1]])}</td>`).join('')}<td>${s.latency_s==null?'–':s.latency_s.toFixed(1)}</td><td>${esc(s.name)}</td></tr>`).join('')+'</tbody>';
+}
+</script>
+</body>
+</html>

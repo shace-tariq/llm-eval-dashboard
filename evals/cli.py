@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import argparse
 import sys
+from pathlib import Path
 
 from .config import load_suite
 from .env import ROOT, load_env
@@ -12,7 +13,8 @@ from .quiz import check_quizzes, load_quiz, pdf_pages
 from .report import leaderboard, test_sets
 from .runner import import_outputs, run_suite
 from .schema import load_questions
-from .store import DEFAULT_DB, Store
+from .site import OUT, build
+from .store import DEFAULT_DB, DEMO_DB, Store
 
 
 def cmd_run(a):
@@ -116,6 +118,11 @@ def cmd_sample(a):
         print(run_id, qid)
 
 
+def cmd_site(a):
+    out = build(Store(a.results), Path(a.out))
+    print(f"{out}: {out.stat().st_size / 1024:.0f} KB")
+
+
 def main(argv: list[str] | None = None):
     load_env()
     ap = argparse.ArgumentParser(prog="python -m evals")
@@ -161,6 +168,11 @@ def main(argv: list[str] | None = None):
     p.add_argument("quizzes")
     p.add_argument("--pdfs", required=True, help="folder with the source PDFs")
     p.set_defaults(fn=cmd_quiz)
+
+    p = sub.add_parser("site", help="build the public dashboard, one static page")
+    p.add_argument("--results", default=DEMO_DB, help="results file to publish (default: results/demo.sqlite)")
+    p.add_argument("--out", default=OUT)
+    p.set_defaults(fn=cmd_site)
 
     a = ap.parse_args(argv)
     try:
