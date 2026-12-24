@@ -8,6 +8,21 @@ from .schema import Output, Question
 from .store import Store
 
 
+def setup_names(runs: list[dict]) -> dict[str, tuple[str, str]]:
+    """Each run in plain words: its model, then what it was given. Runs that would read the same get part of their id."""
+    names = {}
+    for run in runs:
+        c = run["config"]
+        k, prompt = c.get("top_k"), c.get("prompt") or "default"
+        extra = [k and f"{k} passage" + "s" * (k != 1), prompt != "default" and f"{prompt} prompt",
+                 c.get("rerank") is False and "no reranker", c.get("effort") and f"{c['effort']} effort"]
+        model = c.get("model", "").split("/")[-1].removesuffix("-Instruct") or run["name"]
+        names[run["run_id"]] = (model, ", ".join(x for x in extra if x))
+    taken = list(names.values())
+    return {rid: (m, f"{x} ({rid.split('-')[-2][:4]})".strip() if taken.count((m, x)) > 1 else x)
+            for rid, (m, x) in names.items()}
+
+
 def run_detail(store: Store, run: dict) -> list[tuple[Question, Output, Scores]]:
     """Every answered question in a run, in test-set order. Failed calls are left out."""
     outs = store.outputs(run["run_id"])

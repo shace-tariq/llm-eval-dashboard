@@ -138,12 +138,18 @@ fields are in [evals/schema.py](evals/schema.py).
 
 ## Tests
 
-`pytest` runs 53 offline tests in under a second, with no key and no model. The Claude, Gemini and Groq clients are tested with
+`pytest` runs 59 offline tests in a few seconds, with no key and no model. The Claude, Gemini and Groq clients are tested with
 stand-ins only.
 
 ## Deploy
 
-See [DEPLOY.md](DEPLOY.md). The public dashboard needs no key.
+There are two dashboards over the same results, and neither needs a key:
+
+- **The public page**, `docs/index.html`: one static file with the results inside, so it opens in about a second even on
+  a slow phone connection. `python -m evals site` rebuilds it from `results/demo.sqlite` and the template in `web/`.
+- **The working dashboard**, `app.py` (Streamlit): reads your own runs, and is where answers are labelled by hand.
+
+See [DEPLOY.md](DEPLOY.md).
 
 ## What I learned
 

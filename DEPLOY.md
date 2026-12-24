@@ -1,5 +1,16 @@
 # Deploying the dashboard
 
+## The public page (recommended)
+
+`docs/` is a finished static site. Any static host serves it, with no build step, server or secrets.
+
+- **Vercel:** at vercel.com choose Add New, then Project, import this repository and press Deploy. `vercel.json` already points at `docs/`.
+- **GitHub Pages:** in the repository's Settings, under Pages, pick "Deploy from a branch", `main` and `/docs`.
+
+After new runs, run `python -m evals site`, commit `docs/index.html` and push; the host updates by itself.
+
+## The Streamlit dashboard
+
 The public site only shows saved results. It needs no API key, no GPU and no model, and visitors cannot spend
 your money. New evaluations run on your own machine.
 
