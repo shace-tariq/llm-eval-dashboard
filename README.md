@@ -3,6 +3,7 @@
 Run several models, prompts and retrieval settings over one test set, and see which wins, by how much, and why.
 Its first job is scoring my [chat-with-your-documents app](https://github.com/shace-tariq/PageCite).
 
+Live: [4mr2anelziipmu3whqkycx.streamlit.app](https://4mr2anelziipmu3whqkycx.streamlit.app/)  
 Repo: [github.com/shace-tariq/llm-eval-dashboard](https://github.com/shace-tariq/llm-eval-dashboard)
 
 ![Leaderboard](docs/leaderboard.png)
