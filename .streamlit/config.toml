@@ -1,2 +1,25 @@
 [browser]
 gatherUsageStats = false
+
+[theme]
+baseRadius = "0.6rem"
+headingFontWeights = [700, 650, 600]
+headingFontSizes = ["2.25rem", "1.4rem", "1.15rem"]
+metricValueFontSize = "2rem"
+metricValueFontWeight = 650
+linkUnderline = false
+
+# The page backgrounds match SURFACE in app.py, so the gaps between chart marks disappear into the page.
+[theme.light]
+primaryColor = "#1c6fd0"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f4f6f9"
+textColor = "#1b1f27"
+borderColor = "#dfe3ea"
+
+[theme.dark]
+primaryColor = "#4f9ff0"
+backgroundColor = "#191918"
+secondaryBackgroundColor = "#262625"
+textColor = "#ececea"
+borderColor = "#3a3a38"

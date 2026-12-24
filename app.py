@@ -22,12 +22,30 @@ SERIES = (["#338ced", "#e76624", "#00a888", "#d28e05", "#e24d8b"] if DARK else
           ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"])
 SURFACE, GRID, MUTED = ("#191918", "#30343d", "#9c9c9c") if DARK else ("#ffffff", "#e6e6e6", "#666666")
 COLOR = dict(zip(OUTCOMES, SERIES))
+REPO = "https://github.com/shace-tariq/llm-eval-dashboard"
+TESTED_APP = "https://github.com/shace-tariq/PageCite"
 ICON = dict(zip(OUTCOMES, ["✅", "📄", "🚫", "❌", "⚠️"]))
 
 
 @st.cache_resource
 def open_store(path: str) -> Store:
     return Store(path)
+
+
+def parts(run: dict) -> tuple[str, str]:
+    """A setup in plain words: its model, then what it was given."""
+    c = run["config"]
+    model = c.get("model", "").split("/")[-1].removesuffix("-Instruct") or run["name"]
+    extra = []
+    if k := c.get("top_k"):
+        extra.append(f"{k} passage" + "s" * (k != 1))
+    if c.get("prompt", "default") != "default":
+        extra.append(f"{c['prompt']} prompt")
+    if c.get("rerank") is False:
+        extra.append("no reranker")
+    if c.get("effort"):
+        extra.append(f"{c['effort']} effort")
+    return model, ", ".join(extra)
 
 
 def pct(x):
@@ -45,11 +63,14 @@ def show(fig, height: int, **layout):
 demo = not DEFAULT_DB.exists()
 store = open_store(str(DEMO_DB if demo else DEFAULT_DB))
 sets = test_sets(store)
+st.html("<style>.stMainBlockContainer{max-width:1120px;padding-top:3.5rem}"
+        ".st-key-cards>*{flex:1 1 140px!important;min-width:140px;width:auto!important}</style>")
 st.title("LLM eval dashboard")
+st.markdown("Which AI setup answers questions about your documents best? Every setup here gets the same questions, "
+            "and each answer is graded on its facts and on the page it cites.")
 if not sets:
     st.info("No runs yet. Try `python -m evals run configs/local.yaml`, then reload.")
     st.stop()
-
 
 
 def set_name(ts: str) -> str:
@@ -58,58 +79,82 @@ def set_name(ts: str) -> str:
     return f"{docs or 'questions'}, {len(qs)} questions ({ts[:6]})"
 
 
-left, right = st.columns(2)
-ts = left.selectbox("Test set", sets, format_func=set_name)
-judge = right.selectbox("Judge", [*store.judges(), None], format_func=lambda j: j or "none")
+links, options = st.columns([3, 1], vertical_alignment="center")
+links.markdown(f"[Source code]({REPO})  ·  [The document chat app being tested]({TESTED_APP})")
+with options.popover("Options", width="stretch"):
+    ts = st.selectbox("Test set", sets, format_func=set_name)
+    judge = st.selectbox("Judge", [*store.judges(), None], format_func=lambda j: j or "none",
+                         help="The model that gives a second opinion on each answer.")
 questions = store.questions(ts)
 board = leaderboard(store, ts, judge)
 runs = {r["run_id"]: r for r in store.runs(ts)}
-dupes = {n for n in (b["name"] for b in board) if sum(b["name"] == n for b in board) > 1}
-label = {b["run_id"]: b["name"] + (f" ({b['run_id'].split('-')[-2][:4]})" if b["name"] in dupes else "") for b in board}
+split = {b["run_id"]: parts(runs[b["run_id"]]) for b in board}
+same = {n for n in split.values() if list(split.values()).count(n) > 1}
+split = {rid: (m, f"{x} ({rid.split('-')[-2][:4]})".strip() if (m, x) in same else x) for rid, (m, x) in split.items()}
+label = {rid: ", ".join(filter(None, p)) for rid, p in split.items()}
+tick = {rid: f"<b>{m}</b><br>{x}" if x else f"<b>{m}</b>" for rid, (m, x) in split.items()}  # two lines, to fit a phone
 detail = {b["run_id"]: run_detail(store, runs[b["run_id"]]) for b in board}
-if demo:
-    st.caption("Showing the results that ship with the project.")
+best = board[0]
+kinds = [outcome(s) for rows in detail.values() for *_, s in rows]
+blocked = kinds.count(OUTCOMES[2])
 
-tab_board, tab_cost, tab_q, tab_judge = st.tabs(["Leaderboard", "Score vs cost", "Questions", "Judge check"])
+with st.container(key="cards", horizontal=True):  # two by two on a phone, four across on a desktop
+    for name, value, note in [
+            ("Best setup", pct(best["pass_rate"]), label[best["run_id"]]),
+            ("Weakest setup", pct(board[-1]["pass_rate"]), label[board[-1]["run_id"]]),
+            ("Answers graded", f"{len(kinds)}", f"{len(board)} setups, {len(questions)} questions"),
+            ("Lost to a bad citation", f"{blocked}", "right facts, but blocked by the app")]:
+        with st.container(border=True, height="stretch", gap=None):
+            st.metric(name, value)
+            st.caption(note)
+
+tab_board, tab_cost, tab_q, tab_judge = st.tabs(["Leaderboard", "Speed and cost", "Questions", "Judge check"])
 
 with tab_board:
-    best = board[0]
     if partial := [label[b["run_id"]] for b in board if b["answered"] < b["questions"]]:
         st.warning(f"Not finished, so ranked last: {', '.join(partial)}. Run the same command again to fill the gaps.")
+    versus = {b["run_id"]: paired_p(passes(store, runs[best["run_id"]]), passes(store, runs[b["run_id"]])) for b in board[1:]}
+    st.subheader("Share of questions passed")
     if len(board) > 1:
         second = board[1]
-        wins, losses, p = paired_p(passes(store, runs[best["run_id"]]), passes(store, runs[second["run_id"]]))
-        verdict = ("They are tied." if wins == losses else "That gap is bigger than chance would explain." if p < 0.05 else
-                   "That gap could still be chance, so treat them as close.")
-        st.markdown(f"**{label[best['run_id']]}** is first with {pct(best['pass_rate'])} of questions passed. Against "
-                    f"{label[second['run_id']]} it wins {wins} questions and loses {losses} (p = {p:.2f}). {verdict}")
-    st.caption("A pass means the right facts and the right page cited, or a refusal when the documents have no answer. "
-               "Lines show the 95% range: with a small test set, overlapping lines are not a clear win.")
-    order = [label[b["run_id"]] for b in board][::-1]
-    fig = go.Figure(go.Scatter(
-        x=[b["pass_rate"] for b in board], y=[label[b["run_id"]] for b in board], mode="markers+text",
-        marker=dict(size=12, color=SERIES[0], line=dict(width=2, color=SURFACE)),
-        text=[pct(b["pass_rate"]) for b in board], textposition="top center",
-        error_x=dict(type="data", symmetric=False, thickness=2, width=0, color=SERIES[0],
-                     array=[b["ci"][1] - (b["pass_rate"] or 0) for b in board],
-                     arrayminus=[(b["pass_rate"] or 0) - b["ci"][0] for b in board]),
-        customdata=[[b["passed"], b["answered"], *b["ci"]] for b in board],
-        hovertemplate="%{y}<br>%{customdata[0]} of %{customdata[1]} passed"
-                      "<br>95% range %{customdata[2]:.0%} to %{customdata[3]:.0%}<extra></extra>"))
-    show(fig, 100 + 52 * len(board), xaxis=dict(range=[-0.03, 1.03], tickformat=".0%"),
+        wins, losses, p = versus[second["run_id"]]
+        verdict = ("they are tied" if wins == losses else "that gap is bigger than chance would explain" if p < 0.05 else
+                   "that gap could still be chance, so treat them as close")
+        st.markdown(f"**{label[best['run_id']]}** ranks first with {pct(best['pass_rate'])}. Next is "
+                    f"**{label[second['run_id']]}**. Head to head, the first wins {wins} questions and loses {losses}, so {verdict}.")
+    order = [tick[b["run_id"]] for b in board][::-1]
+    behind = {rid for rid, (w, l, p) in versus.items() if w > l and p < 0.05}
+    fig = go.Figure()
+    for name, group, color in (("Best, or too close to call", [b for b in board if b["run_id"] not in behind], SERIES[0]),
+                               ("Clearly behind the best", [b for b in board if b["run_id"] in behind], MUTED)):
+        if group:
+            fig.add_scatter(
+                name=name, x=[b["pass_rate"] for b in group], y=[tick[b["run_id"]] for b in group], mode="markers+text",
+                marker=dict(size=13, color=color, line=dict(width=2, color=SURFACE)),
+                text=[f"<b>{pct(b['pass_rate'])}</b>" for b in group], textposition="top center",
+                error_x=dict(type="data", symmetric=False, thickness=2, width=0, color=color,
+                             array=[b["ci"][1] - (b["pass_rate"] or 0) for b in group],
+                             arrayminus=[(b["pass_rate"] or 0) - b["ci"][0] for b in group]),
+                customdata=[[b["passed"], b["answered"], *b["ci"], label[b["run_id"]]] for b in group],
+                hovertemplate="%{customdata[4]}<br>%{customdata[0]} of %{customdata[1]} passed"
+                              "<br>95% range %{customdata[2]:.0%} to %{customdata[3]:.0%}<extra></extra>")
+    show(fig, 110 + 54 * len(board), xaxis=dict(range=[-0.03, 1.03], tickformat=".0%"),
          yaxis=dict(categoryorder="array", categoryarray=order, range=[-0.5, len(board) - 0.3]))
+    st.caption("A setup is a model, how many passages of the document it is given, and any change to its prompt. "
+               "A pass needs the right facts and the right page, or a refusal when the documents have no answer. "
+               "Each line is the 95% range: the shorter it is, the surer the score.")
 
     st.subheader("Why answers pass or fail")
     fig = go.Figure()
     for o in OUTCOMES:
         n = [sum(outcome(s) == o for *_, s in detail[b["run_id"]]) for b in board]
-        fig.add_bar(name=o, y=[label[b["run_id"]] for b in board], x=n, orientation="h", width=0.45,
+        fig.add_bar(name=o, y=[tick[b["run_id"]] for b in board], x=n, orientation="h", width=0.5,
                     marker=dict(color=COLOR[o], line=dict(width=2, color=SURFACE)),
-                    hovertemplate="%{y}<br>" + o + ": %{x}<extra></extra>")
-    show(fig, 130 + 44 * len(board), barmode="stack", legend_traceorder="normal", xaxis=dict(title="questions"),
+                    customdata=[label[b["run_id"]] for b in board],
+                    hovertemplate="%{customdata}<br>" + o + ": %{x}<extra></extra>")
+    show(fig, 170 + 44 * len(board), barmode="stack", legend_traceorder="normal", xaxis=dict(title="questions"),
          yaxis=dict(showgrid=False, categoryorder="array", categoryarray=order))
 
-    st.subheader("All metrics")
     cols = {"pass_rate": "Passed", "facts": "Right facts", "citation": "Right page cited", "retrieval": "Page found by search",
             "refused_right": "Refused when it should", "wrongly_refused": "Refused when it should not",
             "lost_answer": "Blocked by citation check"}
@@ -117,15 +162,17 @@ with tab_board:
         cols |= {"judge_correct": "Judge: correct", "judge_faithful": "Judge: faithful", "judged": "Answers judged"}
     cols |= {"answered": "Answered", "cost_per_1k": "$ per 1,000", "latency_s": "Median seconds", "errors": "Failed calls"}
     shares = [k for k in cols if k not in ("judged", "answered", "cost_per_1k", "latency_s", "errors")]
-    df = pd.DataFrame([{"Config": label[b["run_id"]], "Model": b["model"], "Top-k": b["top_k"],
-                        **{v: 100 * b[k] if k in shares and b[k] is not None else b[k] for k, v in cols.items()}}
-                       for b in board])
+    df = pd.DataFrame([{"Setup": label[b["run_id"]],
+                        **{v: 100 * b[k] if k in shares and b[k] is not None else b[k] for k, v in cols.items()},
+                        "Config name": b["name"]} for b in board])
     share = {cols[k]: st.column_config.NumberColumn(format="%.0f%%") for k in shares}
-    st.dataframe(df, hide_index=True, width="stretch",
-                 column_config={**share, "$ per 1,000": st.column_config.NumberColumn(format="$%.2f"),
-                                "Median seconds": st.column_config.NumberColumn(format="%.1f")})
-    if judge:
-        st.caption("The judge reads only real answers. Refusals are scored in code, so its columns cover fewer questions.")
+    with st.expander("Every metric in a table"):
+        st.dataframe(df, hide_index=True, width="stretch",
+                     column_config={**share, "Passed": st.column_config.ProgressColumn(format="%.0f%%", min_value=0, max_value=100),
+                                    "$ per 1,000": st.column_config.NumberColumn(format="$%.2f"),
+                                    "Median seconds": st.column_config.NumberColumn(format="%.1f")})
+        if judge:
+            st.caption("The judge reads only real answers. Refusals are scored in code, so its columns cover fewer questions.")
 
 with tab_cost:
     paid = any(b["cost_per_1k"] for b in board)
@@ -139,31 +186,30 @@ with tab_cost:
         # On the frontier: nothing else is at least as good and also cheaper (or faster).
         front = [b for b in pts if not any((o["pass_rate"], -o[key]) != (b["pass_rate"], -b[key]) and
                                            o["pass_rate"] >= b["pass_rate"] and o[key] <= b[key] for o in pts)]
+        front.sort(key=lambda b: b[key])
         fig = go.Figure()
         for name, group, color in (("Best trade-off", front, SERIES[0]),
                                    ("Beaten by another", [b for b in pts if b not in front], MUTED)):
             fig.add_scatter(name=name, x=[b[key] for b in group], y=[b["pass_rate"] for b in group], mode="markers+text" if group is front else "markers",
-                            text=[label[b["run_id"]] for b in group], textposition="top center", cliponaxis=False,
+                            text=[tick[b["run_id"]] for b in group], cliponaxis=False,
+                            textposition=[("top center", "bottom center")[i % 2] for i in range(len(group))],  # so neighbours do not overlap
+                            hovertext=[label[b["run_id"]] for b in group],
                             marker=dict(size=13, color=color, line=dict(width=2, color=SURFACE)),
-                            hovertemplate="%{text}<br>%{y:.0%} passed<br>%{x:.2f} " + title.split(" (")[0] + "<extra></extra>")
+                            hovertemplate="%{hovertext}<br>%{y:.0%} passed<br>%{x:.2f} " + title.split(" (")[0] + "<extra></extra>")
         top = max((b[key] for b in pts), default=1) or 1
         show(fig, 440, xaxis=dict(title=title, range=[-0.05 * top, top * 1.15]),
              yaxis=dict(title="questions passed", tickformat=".0%", range=[0, 1.08]))
-        st.caption("Top left is best. Grey configs are beaten by another one that is at least as good and at least as "
+        st.caption("Top left is best. Grey setups are beaten by another one that is at least as good and at least as "
                    + ("cheap." if axis == "Cost" else "fast.")
-                   + " Hover for names; the Leaderboard tab has every number in a table.")
+                   + " Point at a dot for its name; the Leaderboard tab has every number in a table.")
 
 with tab_q:
     by_run = {rid: {q.id: (o, s) for q, o, s in rows} for rid, rows in detail.items()}
-    st.markdown("  ·  ".join(f"{ICON[o]} {o}" for o in OUTCOMES) + "  ·  blank: no answer")
-    grid = pd.DataFrame([{"Question": q.question, "Passed by": sum(q.id in d and d[q.id][1].passed for d in by_run.values()),
-                          **{label[rid]: ICON[outcome(d[q.id][1])] if q.id in d else "" for rid, d in by_run.items()}}
-                         for q in questions])
-    st.dataframe(grid, hide_index=True, width="stretch", height=320,
-                 column_config={"Passed by": st.column_config.NumberColumn(help="How many configs passed. Low means a hard question.")})
-    q = st.selectbox("Look inside a question", questions, format_func=lambda q: f"{q.id}: {q.question}")
-    st.markdown(f"**Expected:** {q.expected_answer}" + (f"  \n**Page:** {q.source}, p. {q.page}" if q.answerable else
-                                                         "  \nThe documents do not contain this, so a refusal is right."))
+    st.subheader("Look inside a question")
+    q = st.selectbox("Question", questions, format_func=lambda q: f"{q.id}: {q.question}", label_visibility="collapsed")
+    with st.container(border=True):
+        st.markdown(f"**Right answer:** {q.expected_answer}" + (f"  \n**Found in:** {q.source}, page {q.page}" if q.answerable else
+                                                                "  \nThe documents do not contain this, so a refusal is right."))
     for b in board:
         rid = b["run_id"]
         if q.id not in by_run[rid]:
@@ -174,7 +220,7 @@ with tab_q:
         with st.expander(f"{ICON[outcome(s)]} {label[rid]}: {outcome(s)}"):
             st.text(o.answer)
             if o.raw and o.raw != o.answer:
-                st.caption("What the model wrote before the citation check:")
+                st.caption("What the model wrote before the app blocked it:")
                 st.text(o.raw)
             v = store.judgements(rid, judge).get(q.id) if judge else None
             if v:
@@ -184,6 +230,16 @@ with tab_q:
                 hit = " ← expected page" if (c.source, c.page) == (q.source, q.page) else ""
                 st.caption(f"Source {i}: {c.source}, p. {c.page}{hit}")
                 st.text(c.text[:300] + ("…" if len(c.text) > 300 else ""))
+
+    st.subheader("All questions at a glance")
+    st.caption("  ·  ".join(f"{ICON[o]} {o}" for o in OUTCOMES) + "  ·  blank: no answer")
+    grid = pd.DataFrame([{"Passed by": sum(q.id in d and d[q.id][1].passed for d in by_run.values()), "Question": q.question,
+                          **{label[rid]: ICON[outcome(d[q.id][1])] if q.id in d else "" for rid, d in by_run.items()}}
+                         for q in questions])
+    st.dataframe(grid, hide_index=True, width="stretch", height=430, column_config={
+        "Passed by": st.column_config.NumberColumn(format=f"%d of {len(board)}", width="small",
+                                                   help="How many setups passed. Low means a hard question."),
+        "Question": st.column_config.TextColumn(width="medium")})
 
 with tab_judge:
     st.markdown(f"A judge is a model too, so it has to be tested before its scores mean anything. The bar is {TARGET:.0%} "

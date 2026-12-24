@@ -28,3 +28,8 @@ def test_no_cost_chart_when_every_model_was_free(app):
     assert not app.exception
     assert len(app.get("plotly_chart")) == charts - 1
     assert any("no cost to plot" in i.value for i in app.info)
+
+
+def test_setups_are_shown_in_plain_words(app):
+    assert app.metric[0].value == "84%"
+    assert any("Qwen2.5-3B, 3 passages" in c.value for c in app.caption)
