@@ -3,7 +3,7 @@
 Run several models, prompts and retrieval settings over one test set, and see which wins, by how much, and why.
 Its first job is scoring my [chat-with-your-documents app](https://github.com/shace-tariq/PageCite).
 
-Live: [4mr2anelziipmu3whqkycx.streamlit.app](https://4mr2anelziipmu3whqkycx.streamlit.app/)  
+Live: [llm-eval-dashboard-o5kj.vercel.app](https://llm-eval-dashboard-o5kj.vercel.app/)  
 Repo: [github.com/shace-tariq/llm-eval-dashboard](https://github.com/shace-tariq/llm-eval-dashboard)
 
 ![Leaderboard](docs/leaderboard.png)
@@ -147,7 +147,7 @@ There are two dashboards over the same results, and neither needs a key:
 
 - **The public page**, `docs/index.html`: one static file with the results inside, so it opens in about a second even on
   a slow phone connection. `python -m evals site` rebuilds it from `results/demo.sqlite` and the template in `web/`.
-- **The working dashboard**, `app.py` (Streamlit): reads your own runs, and is where answers are labelled by hand.
+- **The working dashboard**, `app.py` ([Streamlit](https://4mr2anelziipmu3whqkycx.streamlit.app/)): reads your own runs, and is where answers are labelled by hand.
 
 See [DEPLOY.md](DEPLOY.md).
 
